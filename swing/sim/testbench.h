@@ -16,11 +16,26 @@ class testbench {
 	uint64_t time_ps = 0;
 
    public:
-	testbench() : testbench(10000) {}
-	testbench(uint64_t clock_period) : clock_period(clock_period) {
+	testbench(uint64_t clock_period = 10000) : clock_period(clock_period) {
 		printf("Starting testbench..\n");
 
 		core = new VT();
+		trace = new VerilatedVcdC;
+
+		core->trace(trace, 99);
+		trace->spTrace()->set_time_resolution("ps");
+		trace->spTrace()->set_time_unit("ps");
+		trace->open("trace.vcd");
+		
+		core->aclk = 1; //start with high clock
+
+		reset(); //reset the chip to have a good start
+	}
+
+	testbench(VT* core, uint64_t clock_period = 10000) : clock_period(clock_period) {
+		printf("Starting testbench..\n");
+
+		this->core = core;
 		trace = new VerilatedVcdC;
 
 		core->trace(trace, 99);

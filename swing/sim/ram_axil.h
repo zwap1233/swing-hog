@@ -1,16 +1,17 @@
 
-#ifndef __AXIL_TB_H__
-#define __AXIL_TB_H__
+#ifndef __RAM_AXIL_H__
+#define __RAM_AXIL_H__
 
 #include <stdint.h>
 
 #include "testbench.h"
 
-enum AXI_RESP { AXI_OKAY = 0b00, AXI_SLVERR = 0b10, AXI_DECERR = 0b11 };
 
 template <class VT>
-class axil_tb : public testbench<VT> {
+class ram_axil : public testbench<VT> {
    private:
+	enum AXI_RESP { AXI_OKAY = 0b00, AXI_SLVERR = 0b10, AXI_DECERR = 0b11 };
+
 	enum r_state { R_ADDR, R_DATA, R_DONE, R_EXIT };
 	enum w_state { W_ADDR_DATA, W_ADDR, W_DATA, W_RESP, W_DONE, W_EXIT };
 
@@ -97,7 +98,8 @@ class axil_tb : public testbench<VT> {
 	}
 
    public:
-	using testbench<VT>::testbench;
+	ram_axil<VT>() : testbench<VT>() {}
+	ram_axil<VT>(VT* core) : testbench<VT>(core) {}
 
 	uint32_t write(uint32_t addr, uint32_t data, uint8_t wstrb = 0xf) {
 		uint32_t resp;

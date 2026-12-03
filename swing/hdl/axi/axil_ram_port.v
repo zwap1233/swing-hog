@@ -90,8 +90,8 @@ module axil_ram_port #(
 
     reg [(C_S_AXI_DATA_WIDTH/8)-1:0] ram_w_wen;
 
-    reg  ram_w_en;
-    reg  ram_r_en;
+    reg ram_w_en;
+    reg ram_r_en;
     wire ram_r_stall;
 
     initial begin
@@ -177,6 +177,11 @@ module axil_ram_port #(
     end
 
     //============================= read channel
+    reg [C_S_AXI_DATA_WIDTH-1:0] ram_r_data_buffer;
+    reg ram_dout_valid;
+
+    initial ram_dout_valid = 1;
+    initial ram_r_data_buffer = 0;
 
     initial begin
         S_AXI_RVALID = 0;
@@ -211,13 +216,7 @@ module axil_ram_port #(
         if (!S_AXI_ARESETN);
         else if (S_AXI_ARREADY && S_AXI_ARVALID) ram_r_addr <= S_AXI_ARADDR[C_S_AXI_ADDR_WIDTH-1:2];
 
-    reg [C_S_AXI_DATA_WIDTH-1:0] ram_r_data_buffer;
-    reg ram_dout_valid;
-
-    initial ram_dout_valid = 1;
-    initial ram_r_data_buffer = 0;
-
-    assign S_AXI_RDATA = ram_dout_valid ? ram_dout : ram_r_data_buffer;
+    assign S_AXI_RDATA   = ram_dout_valid ? ram_dout : ram_r_data_buffer;
 
     //the channel is ready for a new transfer when the read data has been
     //transfered and it is not reading from the block ram.

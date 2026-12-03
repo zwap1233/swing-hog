@@ -3,7 +3,11 @@
 #include <verilated_vcd_c.h>
 
 #include "Vswing.h"
-#include "axil_tb.h"
+#include "ram_axil.h"
+#include "ctrl_axil.h"
+
+void test_axil(ram_axil<Vswing>* axil);
+void test_led_driver(Vswing* core, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl);
 
 void print_buf(uint32_t addr, uint32_t* data, int len) {
 	printf("============ 0x%x ===========\n", addr);
@@ -25,7 +29,16 @@ int main(int argc, char** argv, char** env) {
 	Verilated::commandArgs(argc, argv);
 	Verilated::traceEverOn(true);
 
-	axil_tb<Vswing>* axil = new axil_tb<Vswing>();
+	Vswing* core = new Vswing();
+	ram_axil<Vswing>* ram = new ram_axil<Vswing>(core);
+
+	test_axil(ram);
+
+	return EXIT_SUCCESS;
+}
+
+void test_axil(ram_axil<Vswing>* axil) {
+	printf("==================== TESTING AXIL =====================\n");
 
 	uint32_t read_data[16];
 	uint32_t write_data[16];
@@ -47,5 +60,18 @@ int main(int argc, char** argv, char** env) {
 	printf("\nWrite check data:\n");
 	print_buf(16, read_data, 16);
 
-	return EXIT_SUCCESS;
+	printf("======================================================\n");
+
+}
+
+void test_led_driver(Vswing* core, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl){
+	
+	printf("==================== TESTING LED DRIVER =====================\n");
+	
+	//load data
+	for(int i = 0; i < 15; i++){
+		ram->write(i, 0b1010101010101010101010101010101);
+	}
+
+	printf("======================================================\n");
 }
