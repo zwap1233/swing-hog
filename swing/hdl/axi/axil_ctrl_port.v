@@ -122,7 +122,7 @@ module axil_ctrl_port #(
         if (!S_AXI_ARESETN);
         else if (S_AXI_AWREADY && S_AXI_AWVALID && S_AXI_WREADY && S_AXI_WVALID) begin
             if (S_AXI_AWADDR == 0) ctrl_reg <= S_AXI_WDATA;
-        end
+        end else if(ctrl_reg[1] == 1) ctrl_reg[1] <= 0; //set ctrl_reg start bit low if it is high so it is only high for a single clock cycle.
     end
 
     //============================= read channel

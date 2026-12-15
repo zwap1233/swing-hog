@@ -1,6 +1,9 @@
 
 `timescale 1 ns / 1 ps
 
+// NOTE: Memory is divided in blocks of 16 words, each block describes one row
+// in the led matrix. With each word having one byte for each color.
+
 module bram #(
     //--------------------------------------------------------------------------
     parameter ADDR_WIDTH = 8,

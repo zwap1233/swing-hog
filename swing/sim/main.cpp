@@ -73,5 +73,10 @@ void test_led_driver(Vswing* core, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctr
 		ram->write(i, 0b1010101010101010101010101010101);
 	}
 
+	ctrl->write(0, 0b00000000000000000000000000000011); //start and enable the led driver
+	
+	for(int i = 0; i < 40; i++)
+		ram->tick();
+
 	printf("======================================================\n");
 }

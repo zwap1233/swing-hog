@@ -55,9 +55,17 @@ module swing #(
     output wire [C_S01_AXI_DATA_WIDTH-1 : 0] s01_axi_rdata,
     output wire [1 : 0] s01_axi_rresp,
     output wire s01_axi_rvalid,
-    input wire s01_axi_rready
+    input wire s01_axi_rready,
+
+    //other ports
+    output wire led_out
 
 );
+    // NOTE: ctrl reg bit assignment:
+    // 0: led driver enable
+    // 1: led driver start
+    // 16-31: led addr
+    wire [C_S01_AXI_DATA_WIDTH-1:0] ctrl_reg;
 
 `ifndef F_AXIL_CTRLREG
 
@@ -90,6 +98,26 @@ module swing #(
         .addrB(ram_addrB),
         .dinB (ram_dinB),
         .doutB(ram_doutB)
+    );
+
+    led_driver #(
+        .C_ADDR_WIDTH(C_S00_AXI_ADDR_WIDTH-2),
+        .C_DATA_WIDTH(C_S00_AXI_DATA_WIDTH),
+        .LED_HEIGHT(15)
+
+    ) led_driver_0 (
+        .clk(aclk),
+        .resetn(aresetn),
+        .enable(ctrl_reg[0]),
+
+        .start(ctrl_reg[1]),
+        .start_addr(ctrl_reg[31:16]),
+
+        .addr(ram_addrB),
+        .data(ram_doutB),
+        .addr_valid(ram_enaB),
+
+        .led_data(led_out)
     );
 
     // Instantiation of Axi Bus Interface S00_AXI
@@ -129,8 +157,6 @@ module swing #(
 `endif
 
 `ifndef F_AXIL_RAMPORT
-
-    wire [C_S01_AXI_DATA_WIDTH-1:0] ctrl_reg;
 
     axil_ctrl_port #(
         .C_S_AXI_DATA_WIDTH(C_S01_AXI_DATA_WIDTH),
