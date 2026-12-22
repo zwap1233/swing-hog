@@ -5,7 +5,7 @@
 module swing #(
     // Parameters of Axi Slave Bus Interface S00_AXI
     parameter integer C_S00_AXI_DATA_WIDTH = 32,
-    parameter integer C_S00_AXI_ADDR_WIDTH = 10,
+    parameter integer C_S00_AXI_ADDR_WIDTH = 12,
 
     // Parameters of Axi Slave Bus Interface S01_AXI
     parameter integer C_S01_AXI_DATA_WIDTH = 32,
@@ -111,7 +111,7 @@ module swing #(
         .enable(ctrl_reg[0]),
 
         .start(ctrl_reg[1]),
-        .start_addr(ctrl_reg[31:16]),
+        .start_addr(ctrl_reg[21:16]),
 
         .addr(ram_addrB),
         .data(ram_doutB),
