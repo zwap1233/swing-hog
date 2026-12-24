@@ -11,6 +11,8 @@ module led_driver #(
     input wire resetn,
     input wire enable,  //nothing should output or change if this is low, except for resetn.
 
+    output reg ready, //indicate that it is ready for a start signal
+
     input wire start,  //send the column to the led strip
     input wire [C_ADDR_WIDTH-5:0] start_addr, //the address of the led column at which to start when start is high.
 
@@ -50,35 +52,38 @@ module led_driver #(
     end
 
     //load shadow register
-    always @(posedge clk) if (start) start_addr_ <= start_addr;
+    always @(posedge clk)
+        if (!resetn) start_addr_ <= 0;
+        else if (start) start_addr_ <= start_addr;
 
     //================ State machine ==================
 
     always @(posedge clk) begin
-        if (!resetn) state <= S_IDLE;
+        if (!resetn || !enable) state <= S_IDLE;
         else
             unique case (state)
                 S_IDLE:
                 if (resetn && enable && start) state <= S_STARTING;
                 else state <= S_IDLE;
                 S_STARTING:
-                if (!enable) state <= S_IDLE;
-                else if (latch_valid) state <= S_RUNNING;
+                if (latch_valid) state <= S_RUNNING;
                 else state <= S_STARTING;
                 S_RUNNING:
-                if (!enable) state <= S_IDLE;
-                else if (led_cnt >= 15) state <= S_RESET;
+                if (led_cnt >= 15) state <= S_RESET;
                 else state <= S_RUNNING;
                 S_RESET:
-                if (!enable) state <= S_IDLE;
-                else if (reset_cnt >= PC_RESET) state <= S_IDLE;
+                if (reset_cnt >= PC_RESET) state <= S_IDLE;
                 else state <= S_RESET;
             endcase
 
     end
 
+    always @(*)
+        if(state == S_IDLE && resetn && enable) ready = 1;
+        else ready = 0;
+
     always @(posedge clk)
-        if (!resetn) reset_cnt <= 0;
+        if (!resetn || !enable) reset_cnt <= 0;
         else if (state == S_RESET) reset_cnt <= reset_cnt + 1;
         else reset_cnt <= 0;
 
@@ -90,11 +95,12 @@ module led_driver #(
     end
 
     always @(posedge clk)
-        if (!resetn || state != S_RUNNING) begin
+        if (!resetn || !enable || state == S_RESET) begin
             shift_cnt <= 0;
             shift_reg <= 0;
             led_cnt   <= 0;
-        end else if (i >= PC - 1) begin
+        end else if (state == S_STARTING && latch_valid) shift_reg <= latch_reg;
+        else if (i >= PC - 1) begin
             shift_reg <= shift_reg >> 1;
             shift_cnt <= shift_cnt + 1;
 
@@ -106,7 +112,7 @@ module led_driver #(
         end
 
     always @(posedge clk)
-        if (!resetn) i <= 0;
+        if (!resetn || !enable) i <= 0;
         else if (i >= PC - 1) i <= 0;
         else if (state == S_RUNNING) i <= i + 1;
         else i <= 0;
@@ -137,16 +143,18 @@ module led_driver #(
         if (!resetn || !enable) begin
             addr_valid <= 0;
             data_valid <= 0;
-        end else if ((start && state == S_IDLE) || (state == S_RUNNING && shift_cnt == 10))
-            addr_valid <= 1; //preload the data to the latch register when starting or when shift_cnt == 10, the latter is chosen arbitrarly so that the latch data is ready when the shift reg is done.
-        else if (addr_valid) begin
+        end else if (addr_valid) begin
             data_valid <= 1;
             addr_valid <= 0;
         end else if (data_valid) data_valid <= 0;
+        else if ((start && state == S_IDLE) || (state == S_RUNNING && shift_cnt == 10 && i == 0))
+            addr_valid <= 1; //preload the data to the latch register when starting or when shift_cnt == 10, the latter is chosen arbitrarly so that the latch data is ready when the shift reg is done.
+
 
     always @(posedge clk)
         if (!resetn || !enable) latch_valid <= 0;
         else if (data_valid) latch_valid <= 1;
+        else if (state == S_STARTING && latch_valid) latch_valid <= 0;
         else if (i >= PC - 1 && shift_cnt >= 24) latch_valid <= 0;
 
     always @(posedge clk)
@@ -176,16 +184,14 @@ module led_driver #(
     //check that the output is low during reset or when disabled
     always @(*) if (!enable || !resetn) assert (!led_data);
 
+    //addr_valid and data_valid should not be high for longer than a single
+    //clock cycle
+    always @(posedge clk) if (f_past_valid && addr_valid) assert ($past(!addr_valid));
+    always @(posedge clk) if (f_past_valid && data_valid) assert ($past(!data_valid));
+
     always @(posedge clk)
         if (f_past_valid && resetn && enable && $past(resetn && enable && start))
             assume (!start);  //if start is high, it is set low the next cycle.
-    always @(posedge clk)
-        if (f_past_valid && resetn && enable && $past(resetn && enable && addr_valid))
-            assert (!addr_valid && data_valid);
-    always @(posedge clk)
-        if (f_past_valid && resetn && enable && $past(resetn && enable && data_valid))
-            assert (!data_valid);
-
 
 `endif
 

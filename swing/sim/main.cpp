@@ -3,11 +3,11 @@
 #include <verilated_vcd_c.h>
 
 #include "Vswing.h"
-#include "ram_axil.h"
 #include "ctrl_axil.h"
+#include "ram_axil.h"
 
 void test_axil(ram_axil<Vswing>* axil);
-void test_led_driver(Vswing* core, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl);
+void test_led_driver(Testbench<Vswing>* tb, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl);
 
 void print_buf(uint32_t addr, uint32_t* data, int len) {
 	printf("============ 0x%x ===========\n", addr);
@@ -30,11 +30,13 @@ int main(int argc, char** argv, char** env) {
 	Verilated::traceEverOn(true);
 
 	Vswing* core = new Vswing();
-	ram_axil<Vswing>* ram = new ram_axil<Vswing>(core);
-	ctrl_axil<Vswing>* ctrl = new ctrl_axil<Vswing>(core);
+	Testbench<Vswing>* tb = new Testbench<Vswing>(core);
 
-	//test_axil(ram);
-	test_led_driver(core, ram, ctrl);
+	ram_axil<Vswing>* ram = new ram_axil<Vswing>(tb);
+	ctrl_axil<Vswing>* ctrl = new ctrl_axil<Vswing>(tb);
+
+	// test_axil(ram);
+	test_led_driver(tb, ram, ctrl);
 
 	return EXIT_SUCCESS;
 }
@@ -51,34 +53,45 @@ void test_axil(ram_axil<Vswing>* axil) {
 
 	axil->write_buf(0, write_data, 16);
 
-	axil->readAndWrite_buf(0, 16*4, read_data, write_data, 16);
+	axil->readAndWrite_buf(0, 16 * 4, read_data, write_data, 16);
 
 	printf("\nRead data:\n");
 	print_buf(0, read_data, 16);
 
 	uint32_t write_check_data[16];
-	axil->read_buf(16*4, write_check_data, 16);
+	axil->read_buf(16 * 4, write_check_data, 16);
 
 	printf("\nWrite check data:\n");
 	print_buf(16, read_data, 16);
 
 	printf("======================================================\n");
-
 }
 
-void test_led_driver(Vswing* core, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl){
-	
+void test_led_driver(Testbench<Vswing>* tb, ram_axil<Vswing>* ram, ctrl_axil<Vswing>* ctrl) {
 	printf("==================== TESTING LED DRIVER =====================\n");
-	
-	//load data
-	for(int i = 0; i < 15; i++){
-		ram->write(i, 0b1010101010101010101010101010101);
+
+	// load data
+	for (int i = 0; i < 15; i++) {
+		if (i % 2)
+			ram->write(i << 2, 0xffffffff);
+		else
+			ram->write(i << 2, 0x0);
 	}
 
-	ctrl->write(0, 0b00000000000000110000000000000011); //start and enable the led driver
-	
-	for(int i = 0; i < 3600; i++) //3600 is enough to go through the column
-		ram->tick();
+	ctrl->write(0x0, 0b00000000000000000000000000000011);  // start and enable the led driver
+
+	for (int i = 0; i < 60; i++)  // Run for 60 cycles so it got started
+		tb->tick();
+
+	ctrl->write(0x0, 0b00000000000000000000000000000000);  // Disable led driver.
+
+	for (int i = 0; i < 20; i++)  // Run for 60 cycles so it got started
+		tb->tick();
+
+	ctrl->write(0x0, 0b00000000000000000000000000000011);  // start and enable the led driver
+
+	for (int i = 0; i < 8000+(16*24*120); i++)  // 3600 cycles to finish
+		tb->tick();
 
 	printf("======================================================\n");
 }

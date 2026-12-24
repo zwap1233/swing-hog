@@ -8,55 +8,57 @@
 
 
 template <class VT>
-class ram_axil : public testbench<VT> {
+class ram_axil {
    private:
 	enum AXI_RESP { AXI_OKAY = 0b00, AXI_SLVERR = 0b10, AXI_DECERR = 0b11 };
 
 	enum r_state { R_ADDR, R_DATA, R_DONE, R_EXIT };
 	enum w_state { W_ADDR_DATA, W_ADDR, W_DATA, W_RESP, W_DONE, W_EXIT };
 
+	Testbench<VT> *tb;
+
 	void write_state_machine(w_state& current_state) {
 		w_state next_state;
 
 		switch (current_state) {
 			case W_ADDR_DATA:
-				this->core->s00_axi_awvalid = 1;
-				this->core->s00_axi_wvalid = 1;
-				this->core->s00_axi_bready = 1;
+				tb->core->s00_axi_awvalid = 1;
+				tb->core->s00_axi_wvalid = 1;
+				tb->core->s00_axi_bready = 1;
 
-				if (this->core->s00_axi_awready && this->core->s00_axi_wready)
+				if (tb->core->s00_axi_awready && tb->core->s00_axi_wready)
 					next_state = W_RESP;
-				else if (this->core->s00_axi_awready)
+				else if (tb->core->s00_axi_awready)
 					next_state = W_DATA;
-				else if (this->core->s00_axi_wready)
+				else if (tb->core->s00_axi_wready)
 					next_state = W_ADDR;
 				else
 					next_state = W_ADDR_DATA;
 				break;
 			case W_ADDR:
-				this->core->s00_axi_awvalid = 1;
-				this->core->s00_axi_wvalid = 0;
-				if (this->core->s00_axi_awready)
+				tb->core->s00_axi_awvalid = 1;
+				tb->core->s00_axi_wvalid = 0;
+				if (tb->core->s00_axi_awready)
 					next_state = W_RESP;
 				else
 					next_state = W_ADDR;
 				break;
 			case W_DATA:
-				this->core->s00_axi_awvalid = 0;
-				this->core->s00_axi_wvalid = 1;
-				if (this->core->s00_axi_wready)
+				tb->core->s00_axi_awvalid = 0;
+				tb->core->s00_axi_wvalid = 1;
+				if (tb->core->s00_axi_wready)
 					next_state = W_RESP;
 				else
 					next_state = W_DATA;
 				break;
 			case W_RESP:
-				this->core->s00_axi_awvalid = 0;
-				this->core->s00_axi_wvalid = 0;
-				this->core->s00_axi_bready = 1;
-				if (this->core->s00_axi_bvalid == 1) next_state = W_DONE;
+				tb->core->s00_axi_awvalid = 0;
+				tb->core->s00_axi_wvalid = 0;
+				tb->core->s00_axi_bready = 1;
+				if (tb->core->s00_axi_bvalid == 1) next_state = W_DONE;
 				break;
 			case W_DONE:
-				this->core->s00_axi_bready = 0;
+				tb->core->s00_axi_bready = 0;
 				next_state = W_EXIT;
 			case W_EXIT:
 				next_state = W_EXIT;
@@ -70,25 +72,25 @@ class ram_axil : public testbench<VT> {
 
 		switch (current_state) {
 			case R_ADDR:
-				this->core->s00_axi_arvalid = 1;
-				this->core->s00_axi_rready = 1;
+				tb->core->s00_axi_arvalid = 1;
+				tb->core->s00_axi_rready = 1;
 
-				if (this->core->s00_axi_arready)
+				if (tb->core->s00_axi_arready)
 					next_state = R_DATA;
 				else
 					next_state = R_ADDR;
 				break;
 			case R_DATA:
-				this->core->s00_axi_rready = 1;
-				this->core->s00_axi_arvalid = 0;
+				tb->core->s00_axi_rready = 1;
+				tb->core->s00_axi_arvalid = 0;
 
-				if (this->core->s00_axi_rvalid)
+				if (tb->core->s00_axi_rvalid)
 					next_state = R_DONE;
 				else
 					next_state = R_DATA;
 				break;
 			case R_DONE:
-				this->core->s00_axi_rready = 0;
+				tb->core->s00_axi_rready = 0;
 				next_state = R_EXIT;
 			case R_EXIT:
 				next_state = R_EXIT;
@@ -98,8 +100,7 @@ class ram_axil : public testbench<VT> {
 	}
 
    public:
-	ram_axil<VT>() : testbench<VT>() {}
-	ram_axil<VT>(VT* core) : testbench<VT>(core) {}
+	ram_axil<VT>(Testbench<VT>* testbench) : tb(testbench) {}
 
 	uint32_t write(uint32_t addr, uint32_t data, uint8_t wstrb = 0xf) {
 		uint32_t resp;
@@ -108,16 +109,16 @@ class ram_axil : public testbench<VT> {
 
 		int i = 0;
 		while (true) {
-			this->core->s00_axi_awaddr = addr;
-			this->core->s00_axi_wdata = data;
-			this->core->s00_axi_wstrb = wstrb;
+			tb->core->s00_axi_awaddr = addr;
+			tb->core->s00_axi_wdata = data;
+			tb->core->s00_axi_wstrb = wstrb;
 
 			write_state_machine(current_state);
 
-			if (current_state == W_DONE) resp = this->core->s00_axi_bresp;
+			if (current_state == W_DONE) resp = tb->core->s00_axi_bresp;
 			if (current_state == W_EXIT) break;
 
-			this->tick();
+			tb->tick();
 
 			if (i++ >= 20) {
 				printf("Error axi write timeout\n");
@@ -142,14 +143,14 @@ class ram_axil : public testbench<VT> {
 
 		int i = 0;
 		while (true) {
-			this->core->s00_axi_araddr = addr;
+			tb->core->s00_axi_araddr = addr;
 
 			read_state_machine(current_state);
 
-			if (current_state == R_DONE) data = this->core->s00_axi_rdata;
+			if (current_state == R_DONE) data = tb->core->s00_axi_rdata;
 			if (current_state == R_EXIT) break;
 
-			this->tick();
+			tb->tick();
 
 			if (i++ >= 20) {
 				printf("Error axi read timeout\n");
@@ -174,11 +175,11 @@ class ram_axil : public testbench<VT> {
 		int i = 0;
 
 		while (!w_done && !r_done) {
-			this->core->s00_axi_araddr = r_addr;
+			tb->core->s00_axi_araddr = r_addr;
 
-			this->core->s00_axi_awaddr = w_addr;
-			this->core->s00_axi_wdata = w_data;
-			this->core->s00_axi_wstrb = wstrb;
+			tb->core->s00_axi_awaddr = w_addr;
+			tb->core->s00_axi_wdata = w_data;
+			tb->core->s00_axi_wstrb = wstrb;
 
 			write_state_machine(write_state);
 
@@ -186,12 +187,12 @@ class ram_axil : public testbench<VT> {
 
 			read_state_machine(read_state);
 
-			if (read_state == R_DONE) r_data = this->core->s00_axi_rdata;
+			if (read_state == R_DONE) r_data = tb->core->s00_axi_rdata;
 			if (read_state == R_EXIT) r_done = true;
 
 			if(w_done && r_done) break;
 
-			this->tick();
+			tb->tick();
 
 			if (i++ >= 20) {
 				printf("Error axi write timeout\n");
@@ -214,11 +215,11 @@ class ram_axil : public testbench<VT> {
 		int i = 0;
 
 		while (!w_done || !r_done) {
-			this->core->s00_axi_araddr = r_addr;
+			tb->core->s00_axi_araddr = r_addr;
 
-			this->core->s00_axi_awaddr = w_addr;
-			this->core->s00_axi_wdata = w_data;
-			this->core->s00_axi_wstrb = wstrb;
+			tb->core->s00_axi_awaddr = w_addr;
+			tb->core->s00_axi_wdata = w_data;
+			tb->core->s00_axi_wstrb = wstrb;
 
 			write_state_machine(write_state);
 
@@ -228,13 +229,13 @@ class ram_axil : public testbench<VT> {
 				// skip the first tick for the read interface so the read and write channels both try to write to bram at the same time and come into conflict.
 				read_state_machine(read_state);
 
-				if (read_state == R_DONE) r_data = this->core->s00_axi_rdata;
+				if (read_state == R_DONE) r_data = tb->core->s00_axi_rdata;
 				if (read_state == R_EXIT) r_done = true;
 			}
 
 			if(w_done && r_done) break;
 
-			this->tick();
+			tb->tick();
 
 			i++;
 

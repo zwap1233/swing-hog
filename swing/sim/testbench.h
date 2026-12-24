@@ -7,16 +7,17 @@
 #include <verilated_vcd_c.h>
 
 template <class VT>
-class testbench {
-   protected:
-	VT* core;
+class Testbench {
+   private:
 	VerilatedVcdC* trace;
 
 	const uint64_t clock_period = 10000;
 	uint64_t time_ps = 0;
 
    public:
-	testbench(uint64_t clock_period = 10000) : clock_period(clock_period) {
+	VT* core;
+
+	Testbench(uint64_t clock_period = 10000) : clock_period(clock_period) {
 		printf("Starting testbench..\n");
 
 		core = new VT();
@@ -32,7 +33,7 @@ class testbench {
 		reset(); //reset the chip to have a good start
 	}
 
-	testbench(VT* core, uint64_t clock_period = 10000) : clock_period(clock_period) {
+	Testbench(VT* core, uint64_t clock_period = 10000) : clock_period(clock_period) {
 		printf("Starting testbench..\n");
 
 		this->core = core;
